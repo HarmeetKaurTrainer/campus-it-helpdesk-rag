@@ -67,7 +67,7 @@ The seed script creates the vector table and inserts ten synthetic examples with
 
 The only database-specific setting is the connection string. Two databases hold separate copies of the data; they are not automatically synced.
 
-## 6. Public deployment (later)
+## 6. Public deployment
 
 Neon hosts your database, not the Streamlit web app. The local URL is visible only on your computer. Later, deploy Streamlit on a compatible Python hosting service such as Streamlit Community Cloud, using only NEON_DATABASE_URL as a secret environment variable. Check resource limits for the local model. For Vercel, plan a separate supported web frontend/API and hosted embedding API; reseed the database if changing the embedding model or dimensions. Do not publish .env or a database connection URL. Use fictional or explicitly public information only.
 
