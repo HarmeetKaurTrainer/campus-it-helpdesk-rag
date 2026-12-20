@@ -5,3 +5,10 @@ __pycache__/
 .DS_Store
 .agents/
 .claude/
+
+# P8: local operational traces, never committed.
+logs/
+
+# Cloud deployment credentials (never commit).
+.streamlit/secrets.toml
+deployment-secrets.toml

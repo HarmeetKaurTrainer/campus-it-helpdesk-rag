@@ -1,0 +1,15 @@
+{
+  "document_id": "campus-it-guide",
+  "source": "campus_it_guide.md",
+  "title": "Campus IT Support Guide",
+  "version": "1.0",
+  "document_type": "support_guide",
+  "categories": [
+    "Digital access",
+    "Digital safety"
+  ],
+  "access_by_category": {
+    "Digital access": "student",
+    "Digital safety": "staff"
+  }
+}

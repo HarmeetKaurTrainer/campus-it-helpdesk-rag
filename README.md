@@ -1,80 +1,75 @@
-# Campus IT Helpdesk: Local PostgreSQL + Neon
+# Campus IT Helpdesk | PostgreSQL + Neon
 
-A small Streamlit application that finds the most relevant FAQ using semantic vector search. It uses the same 384-dimensional MiniLM model you studied, PostgreSQL, and pgvector. It retrieves an existing answer rather than generating a new response with an LLM.
+An independent project exploring how vector search works with local PostgreSQL and Neon Cloud. The Streamlit app retrieves relevant technical support information from a fictional campus FAQ collection and a structured IT support guide.
 
-## 1. Prepare the Python app
-Open Terminal in this folder (the one containing pyproject.toml).
+## What the application does
 
-    conda activate base
-    uv sync --python 3.12
-    cp .env.example .env
+- Searches 10 FAQs and 4 document sections using 384-dimensional MiniLM embeddings, pgvector and cosine similarity.
+- Supports local PostgreSQL and Neon through separate connection strings.
+- Preserves document headings, source information and metadata.
+- Offers category-based retrieval and password-authenticated student/staff demo roles.
+- Records structured ingestion and retrieval events without logging raw questions or credentials.
 
-If uv is not on PATH, use /opt/anaconda3/bin/uv. Edit the .env file in VS Code or another text editor; .env is ignored by Git. Do not share it or any Neon connection URL publicly.
+## Design principles implemented
 
-## 2. Neon Cloud
-Go to https://console.neon.tech/, sign in, and create a project named campus-helpdesk. Use its default database or create a dedicated database. In the Connect dialog choose the database and role, turn off connection pooling for this demo's setup, and copy the full direct PostgreSQL URL to NEON_DATABASE_URL in .env. Preserve SSL parameters. In the same database, open SQL Editor and execute:
+| Principle | Implementation |
+|---|---|
+| Idempotency | Stable identifiers and SQL upserts |
+| Incrementality | Content hashes; embed only new or changed content |
+| Determinism | Pinned model revision, CPU embeddings and stable ranking |
+| Structure-aware ingestion | Heading-based document sections |
+| Noise reduction | Remove known repeated headers and page footers |
+| Metadata-first | Document attributes and category filtering |
+| Access control | Application-level authentication and role-filtered retrieval |
+| Observability | JSONL operational events, timings and outcomes |
 
-    CREATE EXTENSION IF NOT EXISTS vector;
+Core tests passed on both local PostgreSQL and Neon. This is a retrieval-based learning project, not an LLM-generated answer system. Access control is a fictional teaching demonstration, not production-grade authentication or database row-level security.
 
-Then run:
+## Technology stack
 
-    uv run python seed.py neon
+Python 3.12 · Streamlit · PostgreSQL · Neon · pgvector · Sentence Transformers · Psycopg · uv
 
-If successful, the terminal shows 10 FAQ records ready. In Neon SQL Editor verify:
+## Run locally
 
-    SELECT id, topic, vector_dims(embedding) AS dimensions
-    FROM campus_faq ORDER BY id;
+1. Install dependencies.
 
-## 3. Local PostgreSQL
-In a separate Terminal window:
+       uv sync --python 3.12
 
-    conda activate niit_pgvector
-    pg_ctl -D ~/niit-rag-data status
+2. Copy .env.example to .env and configure the local or Neon connection privately. Enable the vector extension in the selected database.
 
-If it is stopped, start it:
+3. Ingest the knowledge base (use local instead of neon for local PostgreSQL).
 
-    pg_ctl -D ~/niit-rag-data -o "-p 9000 -h localhost" start
+       uv run python seed.py neon
+       uv run python document_ingestion.py neon
 
-Create a dedicated database (do this once):
+4. Set up private demo passwords and launch the app.
 
-    createdb -h localhost -p 9000 campus_helpdesk
+       uv run python setup_access.py
+       uv run streamlit run app.py --server.port 8503
 
-If it already exists, skip creation. Verify:
+## Verification
 
-    psql -h localhost -p 9000 -d campus_helpdesk
+Run the scripts against the corresponding database:
 
-Inside psql:
+    uv run python test_determinism.py
+    uv run python test_structure.py neon
+    uv run python test_noise.py
+    uv run python test_metadata.py neon
+    uv run python test_access.py neon
+    uv run python test_observability.py neon
+    uv run python show_logs.py --last 10
 
-    CREATE EXTENSION IF NOT EXISTS vector;
-    SELECT current_user, current_database();
-    \q
+The determinism test requires both databases; use local in place of neon for the other database-specific tests.
 
-Set LOCAL_DATABASE_URL in .env to match the current database role. For example, postgresql://harmeetkaur@localhost:9000/campus_helpdesk if your role is harmeetkaur and local authentication permits it. Add a password only if your installation requires one, URL-encoding special characters.
+## Deployment
 
-Back in the Python app Terminal:
+Neon hosts the database. Streamlit Community Cloud hosts the app. The public app uses only a read-only Neon connection; local PostgreSQL remains available when running on the development machine.
 
-    uv run python seed.py local
+Do not commit .env, deployment-secrets.toml, passwords, connection strings or operational logs.
 
-## 4. Run the front end
+## Future enhancements
 
-    uv run streamlit run app.py
+Grounded LLM-generated answers, Langfuse tracing and prompt versioning, labelled retrieval datasets, precision, recall and F1 evaluation, and production-grade authentication.
 
-Open http://localhost:8501 in your browser. Select Neon Cloud or Local PostgreSQL. Submit the same question to each and compare the results. Example: "I can't remember my password." Keep the local Postgres server running while testing local. Neon requires internet.
-
-## 5. Understand the pipeline
-
-The seed script creates the vector table and inserts ten synthetic examples with embeddings. The app turns a user question into a 384-dimensional vector using the same model, then executes a PostgreSQL query using the pgvector cosine distance operator <=>. Similarity is 1 minus distance. The app shows the highest-scoring stored answer, plus the source and score. This is the retrieval portion of RAG, not a full generative RAG system. The 0.35 similarity cut-off is illustrative and not calibrated.
-
-The only database-specific setting is the connection string. Two databases hold separate copies of the data; they are not automatically synced.
-
-## 6. Public deployment (later)
-
-Neon hosts your database, not the Streamlit web app. The local URL is visible only on your computer. Later, deploy Streamlit on a compatible Python hosting service such as Streamlit Community Cloud, using only NEON_DATABASE_URL as a secret environment variable. Check resource limits for the local model. For Vercel, plan a separate supported web frontend/API and hosted embedding API; reseed the database if changing the embedding model or dimensions. Do not publish .env or a database connection URL. Use fictional or explicitly public information only.
-
-## Troubleshooting
-
-- uv not found: use the base environment for Python and a separate terminal for the database.
-- connection refused: start local PostgreSQL or verify Neon URL and connectivity.
-- relation campus_faq does not exist: seed the selected database.
-- initial embedding load can take time; your cached model may already be available.
-- If Neon and local results differ, confirm the same FAQ dataset and model were used.
+**Dr Harmeet Kaur**  
+Technology Educator, Vasant Valley School
