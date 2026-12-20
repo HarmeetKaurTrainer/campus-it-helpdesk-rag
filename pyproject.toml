@@ -1,0 +1,11 @@
+[project]
+name = "campus-helpdesk"
+version = "0.1.0"
+description = "A dual-database semantic campus IT assistant"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "streamlit>=1.40,<2",
+    "psycopg[binary]>=3.2,<4",
+    "python-dotenv>=1.0,<2",
+    "sentence-transformers>=3,<6"
+]
